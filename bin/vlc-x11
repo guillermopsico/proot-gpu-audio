@@ -1,0 +1,10 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# vlc-x11 -- VLC NATIVO (sin proot) en Termux:X11.
+# Sin el overhead de ptrace del proot, el decode (que es por CPU) rinde mas y la
+# reproduccion queda mas fluida. Audio por el PulseAudio de Termux (local, lo
+# mantiene vivo audio-watch.sh). 2026-12-08.
+#
+# Uso:  vlc-x11 /sdcard/Download/pelicula.mp4
+export DISPLAY="${DISPLAY:-:0}"
+# skiploopfilter da headroom de decode (calidad casi igual en alto bitrate).
+exec vlc --avcodec-skiploopfilter=all "$@"

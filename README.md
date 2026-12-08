@@ -228,3 +228,26 @@ el decode (sigue en CPU). Mejoras aplicadas/opciones:
 - Para **máxima fluidez**, usar VLC normal (software) en vez de `vlc-gpu`.
 - `avcodec-threads=0` (default) ya reparte el decode en varios cores (9 disponibles,
   cpuset `/foreground`; si Termux pasa a background One UI puede limitarlo a 3).
+
+---
+
+## VLC nativo (sin proot) — `bin/vlc-x11`
+
+La aceleración más efectiva para ver video **no es la GPU** sino **sacar el proot**:
+el proot mete overhead de ptrace en cada syscall, y el decode (que es por CPU)
+sufre. VLC **nativo** de Termux sobre Termux:X11 reproduce más fluido.
+
+- Script: `~/bin/vlc-x11` (Termux home). Corre `vlc` nativo con `DISPLAY=:0` +
+  `--avcodec-skiploopfilter=all`.
+- Audio: por el PulseAudio **local** de Termux (no hace falta el TCP; el watcher
+  mantiene el sink AAudio vivo).
+- Medición 1080p x264 (20 s): **0 frames tarde**, imagen limpia. Más fluido y más
+  liviano que cualquier VLC dentro del proot.
+
+Uso: `vlc-x11 /sdcard/Download/pelicula.mp4`
+
+> GPU nativa: el Vulkan por HW existe nativo (`wrapper_icd` = `Wrapper(Samsung
+> Xclipse 940)`) y `zink_dri.so` está, pero Zink directo sobre Termux:X11 no carga
+> (`failed to load driver: zink`; GLX sin DRI, necesitaría el server virgl como
+> puente). No vale la pena: el software nativo ya da 0 frames tarde, porque el
+> cuello es el decode (CPU), no el dibujado.
