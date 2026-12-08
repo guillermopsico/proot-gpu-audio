@@ -20,4 +20,6 @@ fi
 # Audio: salir por el PulseAudio de Termux (TCP 4713, lo mantiene vivo audio-watch.sh).
 # Sin esto VLC cae a ALSA "default" (que no existe en el proot) -> sin sonido.
 export PULSE_SERVER="tcp:127.0.0.1:4713"
-exec /usr/bin/vlc --vout=gl --aout=pulse "$@"
+# Fluidez: saltar el deblocking filter da headroom de decode (el cuello es la CPU).
+# Pérdida de calidad casi nula en material de alto bitrate (BluRay). Quitar si molesta.
+exec /usr/bin/vlc --vout=gl --aout=pulse --avcodec-skiploopfilter=all "$@"

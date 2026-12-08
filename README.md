@@ -205,3 +205,26 @@ desktop/vlc.desktop  -> ~user/.local/share/applications/vlc.desktop  (proot) lan
 4. `cp bin/audio-watch.sh ~/bin/` y `cp termux-boot/20-audio-watch ~/.termux/boot/`
    (en el **Termux home**), `chmod +x` ambos.
 5. Arrancar el watcher en Termux nativo (ver sección 3).
+
+---
+
+## Apéndice: fluidez de VLC
+
+El cuello de botella es el **decode (CPU)**, no la GPU. Medición en 1080p x264
+(20 s, ~480 frames, frames que llegan tarde = menos es más fluido):
+
+| Config | Frames tarde |
+|---|---|
+| GPU `--vout=gl` | 4 |
+| GPU + `--avcodec-skiploopfilter=all` | ~1 |
+| Software (`--vout` por defecto, sin GPU) | 0 |
+
+**Conclusión honesta:** para *fluidez* pura, el **software vout gana** — el camino
+GPU agrega una copia por frame (`MESA_VK_WSI_DEBUG=sw`) que resta. La GPU no baja
+el decode (sigue en CPU). Mejoras aplicadas/opciones:
+
+- `--avcodec-skiploopfilter=all` (ya en `vlc-gpu`): salta el deblocking → más
+  headroom de decode, calidad casi igual en alto bitrate.
+- Para **máxima fluidez**, usar VLC normal (software) en vez de `vlc-gpu`.
+- `avcodec-threads=0` (default) ya reparte el decode en varios cores (9 disponibles,
+  cpuset `/foreground`; si Termux pasa a background One UI puede limitarlo a 3).
