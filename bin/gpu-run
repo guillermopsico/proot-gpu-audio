@@ -1,0 +1,9 @@
+#!/bin/sh
+# 2026-12-04 (tarde-2): vuelto a CPU (llvmpipe) por pedido del usuario: con virgl andaba mal.
+# Para forzar GPU puntual: GPU_RUN_VIRGL=1 gpu-run <app> (con virgl_test_server_android corriendo).
+if [ "${GPU_RUN_VIRGL:-0}" = 1 ] && [ -S /tmp/.virgl_test ] && pgrep -f virgl_test_server_android >/dev/null 2>&1; then
+  export GALLIUM_DRIVER=virpipe MESA_GL_VERSION_OVERRIDE=4.0 MESA_GLSL_VERSION_OVERRIDE=400
+else
+  export GALLIUM_DRIVER=llvmpipe
+fi
+exec "$@"

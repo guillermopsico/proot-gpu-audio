@@ -1,0 +1,23 @@
+#!/bin/sh
+# VLC en la GPU Xclipse 940 (Exynos 2400) -> RADV (radv-xclipse) + Zink (OpenGL sobre Vulkan).
+# La presentacion final la copia la CPU (MESA_VK_WSI_DEBUG=sw) para evitar la corrupcion de
+# frames por el bug de presentacion DRI3/dmabuf de Termux:X11 con Zink. El render/escalado/
+# color sí van por GPU. 2026-12-08.
+#
+# Driver Vulkan: /usr/lib/xclipse/libvulkan_radeon.so  (JimVulkan/radv-xclipse v1.9.0)
+# ICD:          /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
+#
+# NOTA: el decode de video sigue en CPU (VA-API no tiene backend en el proot). Esto acelera
+# el dibujado, no la decodificacion.
+export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
+export MESA_LOADER_DRIVER_OVERRIDE=zink
+export MESA_VK_WSI_DEBUG=sw
+if [ -z "$XDG_RUNTIME_DIR" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
+  export XDG_RUNTIME_DIR="${TMPDIR:-/tmp}/xdg-$(id -u)"
+  mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null
+  chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
+fi
+# Audio: salir por el PulseAudio de Termux (TCP 4713, lo mantiene vivo audio-watch.sh).
+# Sin esto VLC cae a ALSA "default" (que no existe en el proot) -> sin sonido.
+export PULSE_SERVER="tcp:127.0.0.1:4713"
+exec /usr/bin/vlc --vout=gl --aout=pulse "$@"

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Abre UNA app con la GPU (virgl / Xclipse 940). El resto del escritorio sigue en CPU.
+# Prende el servidor virgl si no está. Uso: con-gpu firefox-esr   /   con-gpu glxgears
+# 2026-12-04. CPU por defecto = gpu-run (o abrir normal).
+P=/data/data/com.termux/files/usr
+if ! pgrep -f virgl_test_server_android >/dev/null 2>&1; then
+  ( unset LD_LIBRARY_PATH; HOME=$P/../home TMPDIR=$P/tmp PREFIX=$P PATH=$P/bin:$PATH \
+      setsid "$P/bin/virgl_test_server_android" >/tmp/virgl.log 2>&1 & )
+  i=0; while [ ! -S "$P/tmp/.virgl_test" ] && [ $i -lt 20 ]; do sleep 0.3; i=$((i+1)); done
+fi
+# que gpu-run lo encuentre aunque /tmp no sea el de Termux
+[ -S /tmp/.virgl_test ] || ln -sfn "$P/tmp/.virgl_test" /tmp/.virgl_test 2>/dev/null
+export GPU_RUN_VIRGL=1
+exec gpu-run "$@"

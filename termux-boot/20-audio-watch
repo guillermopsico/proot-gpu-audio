@@ -1,0 +1,5 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Termux:Boot -> levanta el watcher de audio al arrancar el teléfono.
+termux-wake-lock 2>/dev/null
+pkill -f audio-watch.sh 2>/dev/null
+exec sh "$HOME/bin/audio-watch.sh" >>"$HOME/.cache/audio-watch.log" 2>&1
