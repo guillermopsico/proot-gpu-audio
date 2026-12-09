@@ -1,8 +1,9 @@
 # proot-gpu-audio
 
-GPU real y audio funcionando dentro del **proot Debian** del teléfono **T-1000**
-(Samsung Galaxy S25 FE, SoC Exynos 2400, GPU **Xclipse 940**), corriendo bajo
-**Termux + proot-distro** y mostrado por **Termux:X11**. Sin root de Android.
+GPU real y audio funcionando dentro del **proot Debian** de un **Samsung Galaxy
+S25 FE** (SoC Exynos 2400, GPU **Xclipse 940**) — adaptable a cualquier smartphone
+Android —, corriendo bajo **Termux + proot-distro** y mostrado por **Termux:X11**.
+Sin root de Android.
 
 Dos cosas que este repo resuelve y documenta:
 

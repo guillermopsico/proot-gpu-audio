@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# audio-watch.sh  -- watcher liviano del audio para el proot Debian (T-1000 / S25 FE)
+# audio-watch.sh  -- watcher liviano del audio para el proot Debian (Galaxy S25 FE; cualquier smartphone Android)
 # Mantiene vivo el PulseAudio de Termux con:
 #   - sink de Android (AAudio)        -> para que SALGA sonido
 #   - module-native-protocol-tcp 4713 -> para que el proot (VLC, Firefox, etc.) lo alcance
