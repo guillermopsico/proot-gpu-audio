@@ -19,11 +19,18 @@
 # 2026-12-13: endurecido para el caso "pulse COLGADO" (proceso vivo pero pactl no
 # responde -> antes trababa el loop y pulseaudio --start era no-op). Ahora todo pactl
 # lleva timeout, y si el proceso existe pero no responde se lo mata antes de relevantar.
+#
+# 2026-12-21: arreglado el caso "pidfile HUERFANO". En Android el daemon no puede leer
+# /proc/<pid>/stat de pids ajenos, asi que ante un pidfile viejo ASUME que ya hay un
+# pulse corriendo y se niega a arrancar ("pa_pid_file_create() failed. Daemon startup
+# failed."). El watcher giraba en falso para siempre. Ahora: si NO hay proceso pulse
+# vivo, cualquier pidfile es por definicion huerfano -> se borra antes de --start.
 
 PORT=4713
 SINK_MOD=module-aaudio-sink          # si AAudio suena mal, cambiar por module-sles-sink
 INTERVAL=20
 PCTL_T=4                             # timeout (s) para que un pulse colgado no trabe el loop
+PULSE_CFG="$HOME/.config/pulse"
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') audio-watch: $*"; }
 
@@ -44,12 +51,33 @@ kill_hung() {
   sleep 1
 }
 
+clear_stale_pid() {
+  # Solo se llama cuando NO hay proceso pulse vivo: entonces el pidfile (y su lock)
+  # son huerfanos si o si. Si no se borran, el daemon no arranca en Android.
+  # La *-runtime es un symlink a usr/tmp/pulse-XXXX; el glob resuelve a traves de el.
+  found=0
+  for f in "$PULSE_CFG"/*-runtime/pid "$PULSE_CFG"/*-runtime/pid.lock; do
+    [ -e "$f" ] && { rm -f "$f" 2>/dev/null; found=1; }
+  done
+  [ "$found" = 1 ] && log "pidfile huerfano limpiado"
+}
+
+start_pulse() {
+  running && return 0
+  if ! proc_up; then
+    clear_stale_pid
+  fi
+  pulseaudio --start --exit-idle-time=-1 2>/dev/null
+  sleep 1
+  running || log "pulseaudio NO arranco (reintento el proximo ciclo)"
+}
+
 repair() {
   # Si hay proceso pero no responde, es un pulse colgado: matarlo primero.
   if proc_up && ! running; then
     kill_hung
   fi
-  running || { pulseaudio --start --exit-idle-time=-1 2>/dev/null; sleep 1; }
+  start_pulse
   has_sink || { pc load-module "$SINK_MOD" >/dev/null 2>&1 && log "sink $SINK_MOD cargado"; }
   has_tcp  || { pc load-module module-native-protocol-tcp \
                   auth-ip-acl=127.0.0.1 auth-anonymous=1 port="$PORT" >/dev/null 2>&1 \
