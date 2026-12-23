@@ -25,6 +25,11 @@
 # pulse corriendo y se niega a arrancar ("pa_pid_file_create() failed. Daemon startup
 # failed."). El watcher giraba en falso para siempre. Ahora: si NO hay proceso pulse
 # vivo, cualquier pidfile es por definicion huerfano -> se borra antes de --start.
+#
+# 2026-12-23: borrar solo el pidfile no alcanzaba: a veces queda stale el runtime dir
+# ENTERO (socket incluido) y --start igual falla ("pulseaudio NO arranco" en loop).
+# Ahora, sin proceso pulse vivo, se borra el runtime dir completo (*-runtime), que es
+# lo que recupero a mano. pulse recrea uno limpio al arrancar.
 
 PORT=4713
 SINK_MOD=module-aaudio-sink          # si AAudio suena mal, cambiar por module-sles-sink
@@ -51,21 +56,22 @@ kill_hung() {
   sleep 1
 }
 
-clear_stale_pid() {
-  # Solo se llama cuando NO hay proceso pulse vivo: entonces el pidfile (y su lock)
-  # son huerfanos si o si. Si no se borran, el daemon no arranca en Android.
-  # La *-runtime es un symlink a usr/tmp/pulse-XXXX; el glob resuelve a traves de el.
+clear_stale_runtime() {
+  # Solo se llama cuando NO hay proceso pulse vivo: entonces TODO el runtime dir
+  # (pidfile, lock Y socket) es huerfano. Borrar solo el pidfile no alcanza -> si el
+  # socket/dir queda stale el daemon igual no arranca. Se borra el *-runtime entero,
+  # que es symlink a usr/tmp/pulse-XXXX; con quitar el symlink pulse recrea uno limpio.
   found=0
-  for f in "$PULSE_CFG"/*-runtime/pid "$PULSE_CFG"/*-runtime/pid.lock; do
-    [ -e "$f" ] && { rm -f "$f" 2>/dev/null; found=1; }
+  for d in "$PULSE_CFG"/*-runtime; do
+    { [ -e "$d" ] || [ -L "$d" ]; } && { rm -rf "$d" 2>/dev/null; found=1; }
   done
-  [ "$found" = 1 ] && log "pidfile huerfano limpiado"
+  [ "$found" = 1 ] && log "runtime dir huerfano limpiado"
 }
 
 start_pulse() {
   running && return 0
   if ! proc_up; then
-    clear_stale_pid
+    clear_stale_runtime
   fi
   pulseaudio --start --exit-idle-time=-1 2>/dev/null
   sleep 1
