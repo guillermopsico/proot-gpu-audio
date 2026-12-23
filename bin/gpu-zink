@@ -1,15 +1,17 @@
 #!/bin/sh
-# gpu-zink -- corre CUALQUIER app por la GPU Xclipse 940 en el proot.
-#   - Vulkan nativo  -> RADV (radv-xclipse)
-#   - OpenGL/GLES    -> Zink sobre ese RADV
-# Presentacion final por copia CPU (MESA_VK_WSI_DEBUG=sw) para evitar la
-# corrupcion de frames del bug DRI3/dmabuf de Termux:X11. 2026-12-08.
+# gpu-zink -- corre CUALQUIER app OpenGL por la GPU Xclipse 940 en el proot (Zink sobre RADV).
+# Alias historico de 'glgpu' (mismo efecto). Receta actualizada 2026-12-23.
 #
-# Uso:  gpu-zink vkcube            (Vulkan nativo)
-#       gpu-zink glmark2           (OpenGL por Zink)
-#       gpu-zink glxinfo -B        (ver el renderer)
+# REGRESION corregida: la receta vieja (MESA_LOADER_DRIVER_OVERRIDE=zink, Kopper ON) ya NO anda;
+# Kopper intenta el VkSwapchain X11 y revienta con CreateSwapchainKHR VK_ERROR_INVALID_EXTERNAL_HANDLE
+# (bug dmabuf de Termux:X11) -> cae a software o muere. La clave ahora: GALLIUM_DRIVER=zink +
+# LIBGL_KOPPER_DISABLE=1 -> Zink legacy, presenta por copia XShm. => renderer zink(RADV), Accelerated: yes.
+# LIMITE: solo GLX. EGL "puro" y Vulkan-swapchain directo (vkcube, x11vk) siguen rotos.
+#
+# Uso:  gpu-zink glxgears -info      gpu-zink glxinfo -B      gpu-zink <app-GL>
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
-export MESA_LOADER_DRIVER_OVERRIDE=zink
+export GALLIUM_DRIVER=zink
+export LIBGL_KOPPER_DISABLE=1
 export MESA_VK_WSI_DEBUG=sw
 if [ -z "$XDG_RUNTIME_DIR" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
   export XDG_RUNTIME_DIR="${TMPDIR:-/tmp}/xdg-$(id -u)"

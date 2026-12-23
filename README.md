@@ -40,20 +40,31 @@ App OpenGL ──► Zink (Mesa) ──► Vulkan ──► RADV (radv-xclipse) 
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
 vulkaninfo --summary | grep deviceName      # -> AMD Radeon Graphics (RADV MAGELLAN CARL)
 
-export MESA_LOADER_DRIVER_OVERRIDE=zink DISPLAY=:0
-glxinfo -B | grep "OpenGL renderer"         # -> zink (AMD Radeon Graphics (RADV MAGELLAN CARL))
+export GALLIUM_DRIVER=zink LIBGL_KOPPER_DISABLE=1 MESA_VK_WSI_DEBUG=sw DISPLAY=:0
+glxinfo -B | grep -E "renderer|Accelerated"  # -> zink (RADV MAGELLAN CARL) / Accelerated: yes
 ```
 
-### Wrapper genérico — `bin/gpu-zink`
+> **⚠️ Actualización 2026-12-23 — regresión y fix.** La receta original
+> (`MESA_LOADER_DRIVER_OVERRIDE=zink`, Kopper activo) **dejó de funcionar**: Kopper
+> intenta crear el `VkSwapchain` sobre X11 y revienta con
+> `CreateSwapchainKHR failed VK_ERROR_INVALID_EXTERNAL_HANDLE` (bug dmabuf de
+> Termux:X11), cayendo a software (`llvmpipe`) o muriendo. **Fix:** usar
+> `GALLIUM_DRIVER=zink` + **`LIBGL_KOPPER_DISABLE=1`** (Zink en modo *legacy*:
+> presenta la imagen por copia **XShm** en vez de un swapchain dmabuf). Medido:
+> **glxgears 331–401 FPS**, `renderer = zink (RADV MAGELLAN CARL)`, `Accelerated: yes`.
+> Límite: anda **GLX**; el EGL "puro" y el Vulkan-swapchain directo siguen rotos.
 
-Para correr **cualquier** app por la GPU (OpenGL **o** Vulkan). Instalado en
-`/usr/local/bin/gpu-zink`. Setea `VK_ICD_FILENAMES` + `MESA_LOADER_DRIVER_OVERRIDE=zink`
-+ `MESA_VK_WSI_DEBUG=sw` y ejecuta lo que le pases:
+### Wrapper genérico — `bin/glgpu` (alias histórico `bin/gpu-zink`)
+
+Para correr **cualquier** app OpenGL por la GPU. Instalado en `/usr/local/bin/glgpu`.
+Setea `VK_ICD_FILENAMES` + `GALLIUM_DRIVER=zink` + `LIBGL_KOPPER_DISABLE=1` +
+`MESA_VK_WSI_DEBUG=sw` y ejecuta lo que le pases:
 ```sh
-gpu-zink glmark2          # OpenGL por Zink
-gpu-zink glxinfo -B       # ver el renderer
-gpu-zink vulkaninfo       # Vulkan nativo
+glgpu glxgears -info      # app de prueba -> ~331–401 FPS por GPU
+glgpu glxinfo -B          # ver el renderer (zink / RADV / Accelerated: yes)
 ```
+`gpu-zink` queda como alias del mismo efecto. Para Vulkan nativo de cómputo/offscreen
+basta con `VK_ICD_FILENAMES`; el swapchain Vulkan directo a pantalla sigue roto (ver abajo).
 
 ### Vulkan nativo — qué anda y qué no
 
@@ -84,10 +95,15 @@ Claves del wrapper:
 | Variable / flag | Para qué |
 |---|---|
 | `VK_ICD_FILENAMES=.../radeon_xclipse_icd.aarch64.json` | usar la GPU (RADV) |
-| `MESA_LOADER_DRIVER_OVERRIDE=zink` | OpenGL por Zink sobre esa GPU |
-| `MESA_VK_WSI_DEBUG=sw` | **CLAVE**: presentación final por copia CPU. Sin esto la imagen sale **corrupta** (bug DRI3/dmabuf de Termux:X11 con Zink) |
+| `GALLIUM_DRIVER=zink` | OpenGL por Zink sobre esa GPU (**no** `MESA_LOADER_DRIVER_OVERRIDE`, ese hoy falla) |
+| `LIBGL_KOPPER_DISABLE=1` | **CLAVE**: Zink *legacy*, presenta por copia XShm en vez de swapchain dmabuf (que revienta en Termux:X11) |
+| `MESA_VK_WSI_DEBUG=sw` | refuerza el WSI por software |
 | `PULSE_SERVER=tcp:127.0.0.1:4713` + `--aout=pulse` | audio por el PulseAudio de Termux (si no, VLC cae a ALSA y no suena) |
 | `--vout=gl` | salida de video OpenGL (la que va por GPU) |
+
+También hay `bin/mpv-gpu` (mpv por GPU): esta build de mpv no trae contexto GLX, así que
+usa `--gpu-context=x11egl` + Zink legacy (aparece un warning cosmético `DRI3: Screen seems
+not DRI3 capable` pero el `GL_RENDERER` es zink/RADV y presenta igual).
 
 ### Límites honestos
 - El **decode de video sigue en CPU** (VA-API/vdpau no tiene backend en el proot):

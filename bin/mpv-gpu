@@ -1,0 +1,10 @@
+#!/bin/sh
+# mpv por la GPU real (Xclipse 940) via RADV+Zink legacy. Ver glgpu para la receta/limites.
+# Esta build de mpv no trae contexto GLX; con x11egl + Zink legacy (glgpu) igual rinde por GPU:
+# aparece el warning cosmetico "DRI3: Screen seems not DRI3 capable" pero el GL_RENDERER es zink/RADV
+# y presenta por copia XShm. (x11vk tambien ve la GPU pero choca con el swapchain roto.)
+# Audio por el PulseAudio de Termux (TCP 4713, lo mantiene vivo audio-watch.sh).
+# Decode en CPU (VA-API sin backend en el proot): la GPU acelera dibujado/escalado, no el decode.
+# Para VER video gastando poco, el reproductor nativo de Android sigue siendo mejor.
+export PULSE_SERVER="${PULSE_SERVER:-tcp:127.0.0.1:4713}"
+exec glgpu /usr/bin/mpv --vo=gpu --gpu-context=x11egl --ao=pulse "$@"

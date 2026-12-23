@@ -10,7 +10,10 @@
 # NOTA: el decode de video sigue en CPU (VA-API no tiene backend en el proot). Esto acelera
 # el dibujado, no la decodificacion.
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
-export MESA_LOADER_DRIVER_OVERRIDE=zink
+# Zink legacy (Kopper off): esquiva el swapchain roto de Termux:X11 (VK_ERROR_INVALID_EXTERNAL_HANDLE).
+# Ojo: GALLIUM_DRIVER=zink, NO MESA_LOADER_DRIVER_OVERRIDE (ese hoy cae a llvmpipe/falla). 2026-12-23.
+export GALLIUM_DRIVER=zink
+export LIBGL_KOPPER_DISABLE=1
 export MESA_VK_WSI_DEBUG=sw
 if [ -z "$XDG_RUNTIME_DIR" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
   export XDG_RUNTIME_DIR="${TMPDIR:-/tmp}/xdg-$(id -u)"
