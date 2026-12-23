@@ -1,28 +1,16 @@
 #!/bin/sh
-# VLC en la GPU Xclipse 940 (Exynos 2400) -> RADV (radv-xclipse) + Zink (OpenGL sobre Vulkan).
-# La presentacion final la copia la CPU (MESA_VK_WSI_DEBUG=sw) para evitar la corrupcion de
-# frames por el bug de presentacion DRI3/dmabuf de Termux:X11 con Zink. El render/escalado/
-# color sí van por GPU. 2026-12-08.
+# VLC por la GPU REAL (Xclipse 940 / Exynos 2400) VISIBLE en el proot, via VirGL
+# (ANGLE -> Vulkan -> Xclipse). Verificado 2026-12-23: imagen limpia, sin corrupcion.
 #
-# Driver Vulkan: /usr/lib/xclipse/libvulkan_radeon.so  (JimVulkan/radv-xclipse v1.9.0)
-# ICD:          /usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
+# POR QUE VirGL y NO Zink: con Zink el cliente del proot intenta presentar DIRECTO a Termux:X11
+# y sale NEGRO (el canal DRI3/dmabuf no cruza el limite del proot). VirGL manda los comandos GL
+# a un server que corre en Termux NATIVO, y ESE presenta -> se ve. (Comunidad Termux:
+# "Zink anda nativo pero falla en proot; VirGL al reves".)
 #
-# NOTA: el decode de video sigue en CPU (VA-API no tiene backend en el proot). Esto acelera
-# el dibujado, no la decodificacion.
-export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
-# Zink legacy (Kopper off): esquiva el swapchain roto de Termux:X11 (VK_ERROR_INVALID_EXTERNAL_HANDLE).
-# Ojo: GALLIUM_DRIVER=zink, NO MESA_LOADER_DRIVER_OVERRIDE (ese hoy cae a llvmpipe/falla). 2026-12-23.
-export GALLIUM_DRIVER=zink
-export LIBGL_KOPPER_DISABLE=1
-export MESA_VK_WSI_DEBUG=sw
-if [ -z "$XDG_RUNTIME_DIR" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
-  export XDG_RUNTIME_DIR="${TMPDIR:-/tmp}/xdg-$(id -u)"
-  mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null
-  chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
-fi
-# Audio: salir por el PulseAudio de Termux (TCP 4713, lo mantiene vivo audio-watch.sh).
-# Sin esto VLC cae a ALSA "default" (que no existe en el proot) -> sin sonido.
-export PULSE_SERVER="tcp:127.0.0.1:4713"
-# Fluidez: saltar el deblocking filter da headroom de decode (el cuello es la CPU).
-# Pérdida de calidad casi nula en material de alto bitrate (BluRay). Quitar si molesta.
-exec /usr/bin/vlc --vout=gl --aout=pulse --avcodec-skiploopfilter=all "$@"
+# con-gpu (del repo) arranca el virgl_test_server_android si no esta y setea
+# GALLIUM_DRIVER=virpipe + MESA_GL_VERSION_OVERRIDE=4.0. El decode de video sigue en CPU
+# (VA-API sin backend en el proot): la GPU acelera dibujado/escalado/presentacion, no el decode.
+# OJO: VLC no corre como root -> ejecutar como el usuario 'user' del XFCE.
+export PULSE_SERVER="${PULSE_SERVER:-tcp:127.0.0.1:4713}"
+# --avcodec-skiploopfilter=all da headroom de decode (el cuello es la CPU); quitar si molesta.
+exec con-gpu vlc --vout=gl --aout=pulse --avcodec-skiploopfilter=all "$@"

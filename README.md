@@ -5,15 +5,39 @@ S25 FE** (SoC Exynos 2400, GPU **Xclipse 940**) — adaptable a cualquier smartp
 Android —, corriendo bajo **Termux + proot-distro** y mostrado por **Termux:X11**.
 Sin root de Android.
 
+## ⚠️ VEREDICTO 2026-12-23 (medido con capturas — leer esto primero)
+
+La premisa original de este repo ("VLC/apps OpenGL por **Zink** en el proot") era **falsa en
+la práctica**: en el proot **Zink NO presenta** — pantalla **NEGRA**. Renderiza y reporta FPS,
+pero la imagen no llega a Termux:X11 (el canal DRI3/dmabuf no cruza el límite del proot).
+
+- **Zink en proot → negro.** Solo sirve para **cómputo offscreen** (que no dibuja).
+- **VirGL en proot → SÍ se ve**, por la GPU real (`virgl (ANGLE (Xclipse 940) on Vulkan 1.3)`):
+  el cliente manda GL a un server en Termux nativo (`con-gpu` lo arranca) y ese presenta.
+  **Pero es más LENTO que software** (glxgears sw 189 FPS vs virgl 103; fullscreen 97 vs 53):
+  el round-trip se come la ventaja. Solo paga en 3D muy pesado (juegos/WebGL).
+- **Para ver video lo mejor posible → reproductor NATIVO de Termux**, no el proot. `bin/vlc-nativo`
+  dispara el `vlc-x11` nativo por un puente ssh (como firefox-gpu); el VLC de Termux viene sin Qt
+  → flags `--intf dummy --vout=xcb_x11 --fullscreen` (control por teclado). Audio por el pulse
+  local de Termux. Video fluido + audio verificados.
+- **Regla práctica:** proot visible = **software (llvmpipe)**; cómputo pesado = GPU por wgpu;
+  GPU visible de verdad = apps **nativas** de Termux.
+
+Lo de abajo queda como registro histórico; la parte de "Zink presenta en proot" está **desmentida**.
+
+---
+
 Dos cosas que este repo resuelve y documenta:
 
-1. **VLC (y apps OpenGL) por GPU** usando **RADV + Zink**, no virgl.
+1. **GPU para apps del proot**: Zink (no presenta, solo cómputo), VirGL (se ve, lento) y el
+   camino que de verdad rinde para video — el reproductor **nativo** de Termux (`vlc-nativo`).
 2. **Audio estable** para el proot con un **watcher liviano** que mantiene vivo
    el PulseAudio de Termux (sink + TCP).
 
 Más el **veredicto sobre Chrome/Chromium por GPU** (no viable acá) y por qué.
 
-> Fecha: 2026-12-08. Probado en S25 FE / Xclipse 940 / Debian 12 (proot) / Mesa 22.3.6.
+> Fechas: 2026-12-08 (inicial) / **2026-12-23 (veredicto GPU + vlc-nativo + fix pulse)**.
+> Probado en S25 FE / Xclipse 940 / Debian 12 (proot) / Mesa 22.3.6.
 
 ---
 

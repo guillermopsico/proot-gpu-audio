@@ -1,28 +1,11 @@
 #!/bin/sh
-# glgpu — corre cualquier app OpenGL del proot por la GPU real (Xclipse 940 / Exynos 2400).
-# Camino: RADV (radv-xclipse, Vulkan) + Zink (OpenGL->Vulkan) en modo LEGACY.
+# glgpu — corre una app OpenGL por la GPU REAL (Xclipse 940) VISIBLE en el proot, via VirGL.
+# Es un atajo de con-gpu (arranca el virgl_test_server_android + GALLIUM_DRIVER=virpipe).
 #
-# Receta que funciona HOY (2026-12-23). Reemplaza a la vieja (MESA_LOADER_DRIVER_OVERRIDE=zink
-# sin Kopper off), que choca con el swapchain roto de Termux:X11:
-#   CreateSwapchainKHR failed with VK_ERROR_INVALID_EXTERNAL_HANDLE  (bug dmabuf de Termux:X11).
-# La clave: GALLIUM_DRIVER=zink + LIBGL_KOPPER_DISABLE=1 -> Zink legacy, presenta la imagen
-# por copia (XShm) en vez de un VkSwapchain dmabuf. Render/escalado/color van por GPU.
-#   OpenGL renderer = zink (AMD Radeon Graphics (RADV MAGELLAN CARL)) / Accelerated: yes
+# IMPORTANTE (corregido 2026-12-23): el camino Zink/RADV en el proot NO presenta (sale NEGRO)
+# aunque reporte 'renderer zink' y FPS -> solo sirve para computo offscreen, no para mostrar.
+# Para apps VISIBLES el camino bueno es VirGL. Verificado: glxgears
+# 'virgl (ANGLE (Samsung Xclipse 940) on Vulkan 1.3)' 103 FPS, se ve; VLC limpio.
 #
-# LIMITES: solo GLX. El camino EGL sigue roto en Termux:X11 ("Screen seems not DRI3 capable").
-# Apps que fuercen EGL hay que mandarlas por GLX (ej. mpv --gpu-context=x11; VLC usa glx).
-# El decode de video sigue en CPU (VA-API no tiene backend en el proot).
-#
-# Uso: glgpu <programa> [args...]    p.ej.  glgpu glxgears -info
-# Repo: guillermopsico/proot-gpu-audio
-export DISPLAY="${DISPLAY:-:0}"
-export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
-export GALLIUM_DRIVER=zink
-export LIBGL_KOPPER_DISABLE=1
-export MESA_VK_WSI_DEBUG=sw
-if [ -z "$XDG_RUNTIME_DIR" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
-  export XDG_RUNTIME_DIR="${TMPDIR:-/tmp}/xdg-$(id -u)"
-  mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null; chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
-fi
-[ $# -eq 0 ] && { echo "uso: glgpu <programa> [args...]" >&2; exit 2; }
-exec "$@"
+# Uso: glgpu glxgears -info   /   glgpu <app-GL>
+exec con-gpu "$@"

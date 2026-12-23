@@ -1,0 +1,24 @@
+#!/bin/sh
+# vlc-nativo -- lanza el VLC NATIVO de Termux (~/bin/vlc-x11) DESDE el proot, por el puente ssh
+# local, para la reproduccion MAS FLUIDA. El VLC del proot sufre el overhead de ptrace y, encima,
+# por GPU (zink/virgl) o es negro o mas lento que software; el VLC nativo corre sin proot y rinde
+# mas (el decode es CPU). Mismo patron que firefox-gpu. 2026-12-23.
+#
+# OJO: el archivo debe existir con el MISMO path en Termux nativo. Las pelis en /sdcard/... si
+# (path comun). Un path interno del proot (/home/user/...) NO existe en Termux -> no sirve.
+# Audio: por el PulseAudio local de Termux (si esta caido, se ve pero sin sonido).
+#
+# El VLC de Termux viene SIN interfaz Qt: por defecto cae a la CLI y se cierra sin tty.
+# --intf dummy + --vout=xcb_x11 lo hacen mostrar el video (control por teclado: espacio=pausa,
+# flechas=seek, f=fullscreen, q=salir). Si abris sin archivo, dummy se cierra -> abri la peli
+# desde el file manager ("Abrir con VLC"), no el icono vacio.
+set -- --intf dummy --vout=xcb_x11 --fullscreen "$@"
+# Escapa cada argumento para que paths con espacios/parentesis/corchetes lleguen enteros.
+args=""
+for a in "$@"; do
+  esc=$(printf "%s" "$a" | sed "s/'/'\\\\''/g")
+  args="$args '$esc'"
+done
+exec ssh -i /home/user/.ssh/id_ed25519_termux -p 8022 \
+  -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+  u0_a375@127.0.0.1 "bash -lc \"DISPLAY=:0 /data/data/com.termux/files/home/bin/vlc-x11 $args\""
