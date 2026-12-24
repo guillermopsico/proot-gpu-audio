@@ -1,0 +1,15 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=mpv (GPU)
+GenericName=Reproductor multimedia
+Comment=mpv por la GPU real (Xclipse 940) via Zink+RADV en el proot. Arrastra un video a la ventana, o abri uno con "Abrir con". Decode en CPU, dibujado/escalado por GPU.
+Exec=/usr/local/bin/mpv-gpu --player-operation-mode=pseudo-gui -- %U
+TryExec=/usr/local/bin/mpv-gpu
+Icon=mpv
+Terminal=false
+StartupNotify=false
+StartupWMClass=mpv
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/x-msvideo;video/quicktime;video/mpeg;video/x-flv;video/3gpp;video/x-ms-wmv;video/ogg;
+Keywords=mpv;gpu;video;zink;player;
