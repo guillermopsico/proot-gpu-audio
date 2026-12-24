@@ -1,11 +1,10 @@
 #!/bin/sh
-# glgpu — corre una app OpenGL por la GPU REAL (Xclipse 940) VISIBLE en el proot, via VirGL.
-# Es un atajo de con-gpu (arranca el virgl_test_server_android + GALLIUM_DRIVER=virpipe).
+# glgpu -- corre una app OpenGL por la GPU REAL (Xclipse 940) VISIBLE en el proot.
 #
-# IMPORTANTE (corregido 2026-12-23): el camino Zink/RADV en el proot NO presenta (sale NEGRO)
-# aunque reporte 'renderer zink' y FPS -> solo sirve para computo offscreen, no para mostrar.
-# Para apps VISIBLES el camino bueno es VirGL. Verificado: glxgears
-# 'virgl (ANGLE (Samsung Xclipse 940) on Vulkan 1.3)' 103 FPS, se ve; VLC limpio.
+# ACTUALIZADO 2026-12-23 (noche): ahora usa Zink+RADV con el driver recompilado (fix
+# cpu-wsi-sync) y presentacion por copia PutImage (sw,noshm). Antes Zink daba pantalla
+# NEGRA y se usaba VirGL como alternativa; con el fix, Zink PRESENTA y rinde mas
+# (glxgears 221 FPS vs ~103 por VirGL). VirGL queda como fallback en con-gpu/gpu-run.
 #
-# Uso: glgpu glxgears -info   /   glgpu <app-GL>
-exec con-gpu "$@"
+# Uso: glgpu glxgears   /   glgpu <app-GL>
+exec gpu-zink "$@"

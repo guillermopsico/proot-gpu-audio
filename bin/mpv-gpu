@@ -1,7 +1,9 @@
 #!/bin/sh
-# mpv por la GPU REAL (Xclipse 940) VISIBLE en el proot via VirGL. Ver vlc-gpu para el por que
-# (Zink en proot sale negro; VirGL presenta via un server en Termux nativo).
-# con-gpu arranca el virgl server y setea GALLIUM_DRIVER=virpipe. Esta build de mpv no trae GLX,
-# asi que usa el contexto x11egl sobre virpipe. Decode en CPU (sin VA-API).
+# mpv por la GPU REAL (Xclipse 940) VISIBLE en el proot, via Zink+RADV.
+#
+# ACTUALIZADO 2026-12-23 (noche): usa el driver RADV recompilado (fix cpu-wsi-sync) +
+# Zink + presentacion por copia PutImage (sw,noshm, en gpu-zink). Antes era VirGL+x11egl
+# porque Zink daba pantalla negra; con el fix, Zink presenta por GLX/OpenGL.
+# Verificado 2026-12-23: mpv reproduce video (testsrc) por la GPU. Decode en CPU (sin VA-API).
 export PULSE_SERVER="${PULSE_SERVER:-tcp:127.0.0.1:4713}"
-exec con-gpu mpv --vo=gpu --gpu-context=x11egl --ao=pulse "$@"
+exec gpu-zink mpv --vo=gpu --gpu-api=opengl --ao=pulse "$@"

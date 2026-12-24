@@ -1,16 +1,15 @@
 #!/bin/sh
-# VLC por la GPU REAL (Xclipse 940 / Exynos 2400) VISIBLE en el proot, via VirGL
-# (ANGLE -> Vulkan -> Xclipse). Verificado 2026-12-23: imagen limpia, sin corrupcion.
+# VLC por la GPU REAL (Xclipse 940 / Exynos 2400) VISIBLE en el proot, via Zink+RADV.
 #
-# POR QUE VirGL y NO Zink: con Zink el cliente del proot intenta presentar DIRECTO a Termux:X11
-# y sale NEGRO (el canal DRI3/dmabuf no cruza el limite del proot). VirGL manda los comandos GL
-# a un server que corre en Termux NATIVO, y ESE presenta -> se ve. (Comunidad Termux:
-# "Zink anda nativo pero falla en proot; VirGL al reves".)
+# ACTUALIZADO 2026-12-23 (noche): usa el driver RADV recompilado (fix cpu-wsi-sync) +
+# Zink + presentacion por copia PutImage (sw,noshm, en gpu-zink). Antes era VirGL porque
+# Zink daba pantalla negra; con el fix, Zink presenta.
+# El decode de video sigue en CPU (VA-API sin backend en el proot): la GPU acelera
+# dibujado/escalado/presentacion, no el decode.
 #
-# con-gpu (del repo) arranca el virgl_test_server_android si no esta y setea
-# GALLIUM_DRIVER=virpipe + MESA_GL_VERSION_OVERRIDE=4.0. El decode de video sigue en CPU
-# (VA-API sin backend en el proot): la GPU acelera dibujado/escalado/presentacion, no el decode.
-# OJO: VLC no corre como root -> ejecutar como el usuario 'user' del XFCE.
+# OJO: VLC NO corre como root -> lanzarlo como el usuario 'user' del XFCE, p.ej.:
+#   setsid runuser -u user -- env DISPLAY=:0 vlc-gpu <peli>
+# o usar mpv-gpu (mpv si corre como root).
 export PULSE_SERVER="${PULSE_SERVER:-tcp:127.0.0.1:4713}"
 # --avcodec-skiploopfilter=all da headroom de decode (el cuello es la CPU); quitar si molesta.
-exec con-gpu vlc --vout=gl --aout=pulse --avcodec-skiploopfilter=all "$@"
+exec gpu-zink vlc --vout=gl --aout=pulse --avcodec-skiploopfilter=all "$@"

@@ -5,11 +5,36 @@ S25 FE** (SoC Exynos 2400, GPU **Xclipse 940**) — adaptable a cualquier smartp
 Android —, corriendo bajo **Termux + proot-distro** y mostrado por **Termux:X11**.
 Sin root de Android.
 
-## ⚠️ VEREDICTO 2026-12-23 (medido con capturas — leer esto primero)
+## ✅ RESUELTO 2026-12-23 (noche) — Zink en el proot AHORA PRESENTA por la GPU real
+
+El "Zink = negro" de abajo **se resolvió recompilando el driver RADV**. La causa exacta era un
+bug de WSI: `wsi_drm_init_swapchain_implicit_sync()` intentaba inicializar semáforos de
+implicit-sync de dma-buf sobre imágenes CPU/SHM (sin fd) → `IMPORT_SYNC_FILE` sobre fd=-1 →
+`EBADF` → `present -8` (VK_ERROR_FEATURE_NOT_PRESENT) → el swapchain fallaba en modo copia.
+
+- **Fix** = un guard de una línea (`WSI_IMAGE_TYPE_DRM`): ver `research/cpu-wsi-sync.patch`.
+- **Build**: `radv-xclipse` (JimVulkan) + el patch, techo **glibc 2.36** (carga en Debian 12).
+  Release **`radv-wsi-fix-glibc236`** (ver `research/BUILD-radv-wsi-fix.md`).
+- **CLAVE: hace falta `MESA_VK_WSI_DEBUG=sw,noshm`** (copia por PutImage). Con `sw` a secas
+  (MIT-SHM) todavía crashea el swapchain — queda un fallo secundario **solo** de la ruta
+  MIT-SHM, que no necesitamos. Con `noshm` presenta **limpio**, por la GPU real.
+- **Verificado con capturas**: `vkcube` presenta (RADV MAGELLAN CARL), **glxgears por Zink
+  = 221 FPS limpio** (antes: negro), `mpv --vo=gpu` reproduce video. Todo por `bin/gpu-zink`.
+- **Instalación permanente**: el `.so` nuevo reemplazó a `/usr/lib/xclipse/libvulkan_radeon.so`
+  (backup en `…libvulkan_radeon.so.bak-computo-20261223`); el cómputo (ds/archivo/cobertura/LLM)
+  se revalidó OK con el driver nuevo. Wrappers `bin/{gpu-zink,glgpu,vlc-gpu,mpv-gpu}` usan la
+  receta `sw,noshm`.
+- Esto **supera** al VirGL del veredicto de abajo: Zink presenta y rinde más (221 vs ~103 FPS).
+
+Lo de abajo queda como registro histórico del camino recorrido.
+
+---
+
+## ⚠️ VEREDICTO 2026-12-23 (SUPERADO por el bloque de arriba — era antes de recompilar el driver)
 
 La premisa original de este repo ("VLC/apps OpenGL por **Zink** en el proot") era **falsa en
-la práctica**: en el proot **Zink NO presenta** — pantalla **NEGRA**. Renderiza y reporta FPS,
-pero la imagen no llega a Termux:X11 (el canal DRI3/dmabuf no cruza el límite del proot).
+la práctica** _con el driver prebuilt_: en el proot **Zink NO presentaba** — pantalla **NEGRA**.
+Renderizaba y reportaba FPS, pero la imagen no llegaba a Termux:X11 (bug de WSI, ya corregido arriba).
 
 - **Zink en proot → negro.** Solo sirve para **cómputo offscreen** (que no dibuja).
 - **VirGL en proot → SÍ se ve**, por la GPU real (`virgl (ANGLE (Xclipse 940) on Vulkan 1.3)`):

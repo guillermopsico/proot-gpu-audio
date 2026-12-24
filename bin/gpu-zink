@@ -1,15 +1,25 @@
 #!/bin/sh
-# gpu-zink -- Zink (OpenGL->Vulkan->RADV) sobre la Xclipse 940 en el proot.
+# gpu-zink -- corre CUALQUIER app por la GPU Xclipse 940 VISIBLE en el proot.
+#   Vulkan nativo -> RADV (radv-xclipse, build con fix cpu-wsi-sync)
+#   OpenGL/GLES   -> Zink sobre ese RADV
 #
-# ⚠️ VEREDICTO 2026-12-23: en el proot Zink **NO presenta** (pantalla NEGRA): renderiza y
-# reporta FPS pero la imagen no llega a Termux:X11 (DRI3/dmabuf no cruza el proot). Solo sirve
-# para COMPUTO offscreen. Para apps VISIBLES usar VirGL (con-gpu) o, mejor para video, el
-# reproductor NATIVO de Termux (ver vlc-nativo). Ver README.
+# Presentacion por copia CPU via PutImage: MESA_VK_WSI_DEBUG=sw,noshm.
+# El 'noshm' es CLAVE (2026-12-23): con 'sw' a secas (MIT-SHM) el swapchain RADV
+# crashea en demo_prepare_buffers (fallo aparte de la ruta SHM); con PutImage normal
+# (noshm) presenta LIMPIO. El fix cpu-wsi-sync resolvio el present -8 (implicit-sync
+# sobre imagenes CPU); sin el, hasta noshm crasheaba.
+# Requiere el driver con fix instalado en /usr/lib/xclipse/libvulkan_radeon.so
+# (release radv-wsi-fix-glibc236, techo glibc 2.36). Verificado: vkcube presenta,
+# glxgears 221 FPS limpio (antes Zink = pantalla negra), mpv reproduce video.
 #
-# Uso (solo computo offscreen):  gpu-zink <app-que-no-dibuja>
+# Uso:  gpu-zink vkcube            (Vulkan nativo)
+#       gpu-zink glxgears          (OpenGL por Zink)
+#       gpu-zink glxinfo -B        (ver el renderer)
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_xclipse_icd.aarch64.json
 export MESA_LOADER_DRIVER_OVERRIDE=zink
-export MESA_VK_WSI_DEBUG=sw
+export GALLIUM_DRIVER=zink
+export MESA_VK_WSI_DEBUG=sw,noshm
+export __GLX_VENDOR_LIBRARY_NAME=mesa
 if [ -z "$XDG_RUNTIME_DIR" ] || [ ! -d "$XDG_RUNTIME_DIR" ]; then
   export XDG_RUNTIME_DIR="${TMPDIR:-/tmp}/xdg-$(id -u)"
   mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null; chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null
