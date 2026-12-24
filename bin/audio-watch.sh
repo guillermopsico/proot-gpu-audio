@@ -47,13 +47,25 @@ running()  { pc info >/dev/null 2>&1; }                      # ¿responde?
 has_sink() { pc list short sinks   2>/dev/null | grep -q aaudio; }
 has_tcp()  { pc list short modules 2>/dev/null | grep -q module-native-protocol-tcp; }
 
+kill_all_pulse() {
+  # Mata TODO pulseaudio por PID exacto (cmdline). 'pkill -x pulseaudio' NO alcanza:
+  # a veces queda un zombie (p.ej. el de Termux:Boot) cuyo comm no matchea -x y
+  # sobrevive al -9, dejando TOMADO el puerto 4713 -> el load-module TCP falla con
+  # EADDRINUSE para siempre. Acá se lo baja por PID. Se excluye el plugin del panel
+  # XFCE (wrapper-2.0 ... libpulseaudio-plugin), que NO es el daemon.
+  pids=$(pgrep -af pulse 2>/dev/null | grep -vi wrapper | grep -vi 'pulseaudio-plugin' \
+         | grep pulseaudio | awk '{print $1}')
+  [ -n "$pids" ] || return 0
+  # shellcheck disable=SC2086
+  kill $pids 2>/dev/null; sleep 2
+  # shellcheck disable=SC2086
+  kill -9 $pids 2>/dev/null; sleep 1
+}
+
 kill_hung() {
-  # Proceso vivo pero sin responder (colgado): matarlo para poder relevantar limpio.
-  log "pulse colgado -> lo mato"
-  pkill -x pulseaudio 2>/dev/null
-  sleep 2
-  pkill -9 -x pulseaudio 2>/dev/null
-  sleep 1
+  # Proceso vivo pero sin responder (colgado) o zombie que ocupa el puerto: bajarlo.
+  log "pulse colgado/zombie -> lo mato por PID"
+  kill_all_pulse
 }
 
 clear_stale_runtime() {
@@ -88,6 +100,19 @@ repair() {
   has_tcp  || { pc load-module module-native-protocol-tcp \
                   auth-ip-acl=127.0.0.1 auth-anonymous=1 port="$PORT" >/dev/null 2>&1 \
                 && log "TCP $PORT cargado"; }
+  # Si el TCP SIGUE sin cargar aunque el pulse responde, el 4713 lo tiene tomado un
+  # pulse stale/zombie (EADDRINUSE). Hay que bajarlo TODO por PID y relevantar limpio,
+  # si no el watcher gira en falso para siempre y el proot se queda sin sonido.
+  if ! has_tcp; then
+    log "TCP $PORT no carga (puerto ocupado por pulse stale) -> mato todo y reinicio"
+    kill_all_pulse
+    clear_stale_runtime
+    start_pulse
+    has_sink || pc load-module "$SINK_MOD" >/dev/null 2>&1
+    has_tcp  || { pc load-module module-native-protocol-tcp \
+                    auth-ip-acl=127.0.0.1 auth-anonymous=1 port="$PORT" >/dev/null 2>&1 \
+                  && log "TCP $PORT cargado (tras reinicio limpio)"; }
+  fi
 }
 
 log "iniciado"
